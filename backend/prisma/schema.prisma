@@ -1,0 +1,183 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String    @id
+  name          String
+  email         String    @unique
+  emailVerified Boolean   @default(false)
+  image         String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  sessions      Session[]
+  accounts      Account[]
+  teamMembers   TeamMember[]
+  chatMessages  ChatMessage[]
+}
+
+model Session {
+  id        String   @id
+  expiresAt DateTime
+  token     String   @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  ipAddress String?
+  userAgent String?
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Account {
+  id                    String    @id
+  accountId             String
+  providerId            String
+  userId                String
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+}
+
+model Verification {
+  id         String   @id
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+}
+
+model Team {
+  id          String       @id @default(cuid())
+  name        String
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+  members     TeamMember[]
+  streams     Stream[]
+  documents   Document[]
+  chatMessages ChatMessage[]
+  tags        Tag[]
+}
+
+model TeamMember {
+  id        String   @id @default(cuid())
+  role      String   @default("member")
+  userId    String
+  teamId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  team      Team     @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([userId, teamId])
+}
+
+model Stream {
+  id          String   @id @default(cuid())
+  name        String
+  description String?
+  rule        String?
+  ruleId      String?
+  isFolder    Boolean  @default(false)
+  isActive    Boolean  @default(true)
+  teamId      String
+  team        Team     @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  tweets      Tweet[]
+  folderTweets FolderTweet[]
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model Tweet {
+  id              String   @id @default(cuid())
+  tweetId         String
+  text            String
+  authorHandle    String
+  authorName      String
+  authorFollowers Int      @default(0)
+  authorAvatar    String?
+  likeCount       Int      @default(0)
+  retweetCount    Int      @default(0)
+  replyCount      Int      @default(0)
+  quoteCount      Int      @default(0)
+  impressionCount Int      @default(0)
+  permalink       String
+  tweetedAt       DateTime
+  streamId        String
+  stream          Stream   @relation(fields: [streamId], references: [id], onDelete: Cascade)
+  folderTweets    FolderTweet[]
+  tags            TweetTag[]
+  createdAt       DateTime @default(now())
+
+  @@index([streamId])
+  @@index([tweetId])
+}
+
+model Tag {
+  id        String     @id @default(cuid())
+  name      String
+  color     String     @default("#6b7280")
+  teamId    String
+  team      Team       @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  tweets    TweetTag[]
+  createdAt DateTime   @default(now())
+
+  @@unique([name, teamId])
+}
+
+model TweetTag {
+  id        String   @id @default(cuid())
+  tweetId   String
+  tagId     String
+  tweet     Tweet    @relation(fields: [tweetId], references: [id], onDelete: Cascade)
+  tag       Tag      @relation(fields: [tagId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([tweetId, tagId])
+}
+
+model FolderTweet {
+  id        String   @id @default(cuid())
+  tweetId   String
+  folderId  String
+  tweet     Tweet    @relation(fields: [tweetId], references: [id], onDelete: Cascade)
+  folder    Stream   @relation(fields: [folderId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([tweetId, folderId])
+}
+
+model Document {
+  id        String   @id @default(cuid())
+  title     String
+  content   String
+  teamId    String
+  team      Team     @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model ChatMessage {
+  id        String   @id @default(cuid())
+  role      String
+  content   String
+  userId    String?
+  teamId    String
+  sessionId String?
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  team      Team     @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@index([teamId])
+}
